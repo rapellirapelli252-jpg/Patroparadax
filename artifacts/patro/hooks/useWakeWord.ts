@@ -12,6 +12,8 @@ import * as Haptics from "expo-haptics";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  setIsAudioActiveAsync,
   useAudioRecorder,
 } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -27,8 +29,9 @@ const WAKE_PHRASES = [
   "pataro", "patron", "pedro", "petro",
 ];
 
+// Must use HIGH_QUALITY — LOW_QUALITY produces .3gp on Android which Whisper rejects
 const RECORD_OPTIONS = {
-  ...RecordingPresets.LOW_QUALITY,
+  ...RecordingPresets.HIGH_QUALITY,
   numberOfChannels: 1,
   isMeteringEnabled: false,
 };
@@ -68,7 +71,7 @@ export function useWakeWord(
     if (!activeRef.current || !BASE_URL) return;
 
     try {
-      await audioRecorder.prepareToRecordAsync();
+      await audioRecorder.prepareToRecordAsync(RECORD_OPTIONS);
       if (!activeRef.current) return;
       audioRecorder.record();
 

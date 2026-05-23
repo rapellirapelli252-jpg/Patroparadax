@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "n9CMzJEBt5mbX5z-E2HIs"
+uri = "file://patroparadax-source.tar.gz"
+type = "unspecified"
+title = "Patroparadax Source Code"

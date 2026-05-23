@@ -13,6 +13,8 @@ import * as Speech from "expo-speech";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  setIsAudioActiveAsync,
   useAudioRecorder,
 } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,15 +34,15 @@ const DOMAIN = process.env.EXPO_PUBLIC_DOMAIN;
 const BASE_URL = DOMAIN ? `https://${DOMAIN}` : "";
 
 /** Voice-activity thresholds */
-const SPEECH_DB    = -38;   // dB above which we consider speech active
-const SILENCE_MS   = 1500;  // ms of silence before we stop recording
-const MIN_SPEECH_MS = 400;  // minimum speech duration to bother transcribing
-const MAX_IDLE_MS  = 30_000; // auto-restart loop if user is silent this long
+const SPEECH_DB     = -50;   // dB above which we consider speech active (permissive)
+const SILENCE_MS    = 1500;  // ms of silence before we stop recording
+const MIN_SPEECH_MS = 400;   // minimum speech duration to bother transcribing
+const MAX_IDLE_MS   = 30_000; // auto-restart loop if user is silent this long
 
 const RECORD_OPTIONS = {
   ...RecordingPresets.HIGH_QUALITY,
   numberOfChannels: 1,
-  isMeteringEnabled: true,
+  isMeteringEnabled: true,   // required for VAD
 };
 
 function normDb(db: number) {
@@ -240,8 +242,8 @@ export function useVoiceSession() {
     setVolume(0);
 
     try {
-      // prepareToRecordAsync works even after a previous stop() — reuses native object
-      await audioRecorder.prepareToRecordAsync();
+      // Must pass options here so isMeteringEnabled reaches the native recorder
+      await audioRecorder.prepareToRecordAsync(RECORD_OPTIONS);
       if (!activeRef.current) return;
       audioRecorder.record();
       setS("listening");
@@ -302,6 +304,16 @@ export function useVoiceSession() {
 
     const { granted } = await requestRecordingPermissionsAsync();
     if (!granted) { setErrorMsg("Microphone permission required"); return; }
+
+    // Required on iOS for recording to work; harmless on Android
+    try {
+      await setIsAudioActiveAsync(true);
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        interruptionMode: "mixWithOthers",
+      });
+    } catch {}
 
     activeRef.current = true;
     busyRef.current   = false;
