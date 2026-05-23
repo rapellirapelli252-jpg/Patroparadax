@@ -19,6 +19,7 @@ import { VoiceOrb } from "@/components/VoiceOrb";
 import { usePatro } from "@/context/PatroContext";
 import { useVoiceSession } from "@/hooks/useVoiceSession";
 import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
+import { useWakeWord } from "@/hooks/useWakeWord";
 
 type Mode = "home" | "voice" | "text";
 
@@ -30,6 +31,8 @@ export default function HomeScreen() {
 
   const [mode, setMode] = useState<Mode>("home");
   const [textInput, setTextInput] = useState("");
+
+  const wakeWordPulse = useRef(new Animated.Value(1)).current;
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const orbScaleAnim = useRef(new Animated.Value(0.85)).current;
@@ -51,6 +54,23 @@ export default function HomeScreen() {
     await voiceSession.stopSession();
     setMode("home");
   };
+
+  const { isWatching } = useWakeWord(enterVoiceMode, mode === "voice");
+
+  useEffect(() => {
+    if (!isWatching) {
+      wakeWordPulse.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(wakeWordPulse, { toValue: 1.35, duration: 900, useNativeDriver: true }),
+        Animated.timing(wakeWordPulse, { toValue: 1, duration: 900, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isWatching]);
 
   const handleSendText = async () => {
     const text = textInput.trim();
@@ -241,6 +261,14 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ) : null}
 
+        {/* Wake word indicator */}
+        {isWatching && (
+          <View style={styles.wakeRow}>
+            <Animated.View style={[styles.wakeDot, { transform: [{ scale: wakeWordPulse }] }]} />
+            <Text style={styles.wakeText}>Listening for "Hey Patro"</Text>
+          </View>
+        )}
+
         {/* Bottom controls */}
         <View style={[styles.bottomBar, { paddingBottom: botPad }]}>
 
@@ -346,6 +374,20 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#2a2a2a",
     shadowColor: "#00d4ff", shadowOffset: { width: 0, height: 0 },
     shadowRadius: 18, shadowOpacity: 0.2, elevation: 8,
+  },
+
+  // Wake word indicator
+  wakeRow: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 8, paddingVertical: 6,
+  },
+  wakeDot: {
+    width: 8, height: 8, borderRadius: 4,
+    backgroundColor: "#00e5a0",
+  },
+  wakeText: {
+    fontSize: 12, color: "#00e5a0",
+    fontFamily: "Inter_400Regular", opacity: 0.7,
   },
 
   // Voice session screen
