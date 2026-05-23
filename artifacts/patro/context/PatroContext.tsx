@@ -8,6 +8,9 @@ import React, {
   useState,
 } from "react";
 
+const DOMAIN = process.env.EXPO_PUBLIC_DOMAIN;
+const BASE_URL = DOMAIN ? `https://${DOMAIN}` : "";
+
 export interface Message {
   id: string;
   role: "user" | "assistant";
@@ -100,6 +103,42 @@ export function PatroProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  /** Tracks which conversation IDs have already been summarized */
+  const summarizedRef = useRef<Set<string>>(new Set());
+
+  const updateTitle = useCallback(
+    (convId: string, msgs: Message[]) => {
+      if (!BASE_URL || summarizedRef.current.has(convId)) return;
+      summarizedRef.current.add(convId);
+      fetch(`${BASE_URL}/api/patro/summarize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: msgs.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      })
+        .then((r) => r.json())
+        .then((data: { title?: string }) => {
+          if (!data.title) return;
+          const newTitle = data.title;
+          setConversations((convs) => {
+            const newConvs = convs.map((c) =>
+              c.id === convId ? { ...c, title: newTitle } : c
+            );
+            saveConversations(newConvs);
+            return newConvs;
+          });
+          setCurrentConversationState((prev) =>
+            prev?.id === convId ? { ...prev, title: newTitle } : prev
+          );
+        })
+        .catch(() => {
+          summarizedRef.current.delete(convId);
+        });
+    },
+    [saveConversations]
+  );
+
   const addMessage = useCallback(
     (role: "user" | "assistant", content: string) => {
       setCurrentConversationState((prev) => {
@@ -110,9 +149,10 @@ export function PatroProvider({ children }: { children: React.ReactNode }) {
           content,
           timestamp: Date.now(),
         };
+        const newMessages = [...prev.messages, msg];
         const updated: Conversation = {
           ...prev,
-          messages: [...prev.messages, msg],
+          messages: newMessages,
           updatedAt: Date.now(),
           title:
             prev.messages.length === 0 && role === "user"
@@ -130,10 +170,17 @@ export function PatroProvider({ children }: { children: React.ReactNode }) {
           saveConversations(newConvs);
           return newConvs;
         });
+
+        // Auto-summarize after 2nd assistant reply (4 messages = 2 full exchanges)
+        const assistantCount = newMessages.filter((m) => m.role === "assistant").length;
+        if (assistantCount === 2) {
+          setTimeout(() => updateTitle(updated.id, newMessages), 0);
+        }
+
         return updated;
       });
     },
-    [saveConversations]
+    [saveConversations, updateTitle]
   );
 
   const deleteConversation = useCallback(

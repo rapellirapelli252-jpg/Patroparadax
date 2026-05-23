@@ -72,6 +72,39 @@ router.post("/patro/text-chat", async (req, res) => {
   }
 });
 
+router.post("/patro/summarize", async (req, res) => {
+  try {
+    const { messages } = req.body as {
+      messages: { role: "user" | "assistant"; content: string }[];
+    };
+    if (!Array.isArray(messages) || messages.length === 0) {
+      res.status(400).json({ error: "messages required" });
+      return;
+    }
+    const transcript = messages
+      .map((m) => `${m.role === "user" ? "User" : "Patro"}: ${m.content}`)
+      .join("\n");
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      max_tokens: 20,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Generate a short conversation title (3-6 words, no quotes, no punctuation at end). Capture the main topic. Examples: 'Hyderabad weather update', 'Call Mom reminder', 'Telugu grammar help'.",
+        },
+        { role: "user", content: transcript },
+      ],
+    });
+    const title = completion.choices[0]?.message?.content?.trim() ?? "";
+    res.json({ title });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Unknown error";
+    req.log.error({ err }, "patro/summarize error");
+    res.status(500).json({ error: msg });
+  }
+});
+
 router.post("/patro/tts", async (req, res) => {
   try {
     const { text } = req.body as { text: string; language: string };
