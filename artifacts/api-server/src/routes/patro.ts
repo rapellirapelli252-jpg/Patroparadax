@@ -4,8 +4,7 @@ import OpenAI, { toFile } from "openai";
 const router = Router();
 
 const openai = new OpenAI({
-  baseURL: process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"],
-  apiKey: process.env["AI_INTEGRATIONS_OPENAI_API_KEY"] ?? "dummy",
+  apiKey: process.env["OPENAI_API_KEY"],
 });
 
 function getSystemPrompt(language: string): string {
@@ -60,8 +59,8 @@ router.post("/patro/text-chat", async (req, res) => {
       { role: "user", content: message },
     ];
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 300,
+      model: "gpt-4o",
+      max_tokens: 300,
       messages: chatMessages,
     });
     const reply = completion.choices[0]?.message?.content ?? "";

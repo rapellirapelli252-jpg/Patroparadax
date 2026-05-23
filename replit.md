@@ -1,44 +1,67 @@
-# [Project name]
+# Patroparadax — Patro AI Assistant
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Patro is a voice-first AI assistant mobile app (like Siri/Jarvis) that supports English and Telugu, built with Expo and backed by an Express API.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/patro run dev` — run the Expo mobile app
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `OPENAI_API_KEY` — OpenAI API key for transcription, chat, and TTS
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Mobile: Expo (expo-router, expo-audio, expo-speech, expo-av)
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
+- AI: OpenAI (gpt-4o for chat, gpt-4o-mini-transcribe for STT, tts-1 for TTS)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/patro/` — Expo mobile app (screens, hooks, context, components)
+- `artifacts/api-server/src/routes/patro.ts` — Patro AI routes (transcribe, text-chat, tts)
+- `artifacts/patro/app/index.tsx` — Main home + voice session screen
+- `artifacts/patro/hooks/useVoiceSession.ts` — VAD-based voice session (expo-audio)
+- `artifacts/patro/hooks/useVoiceAssistant.ts` — Text chat + manual voice recording
+- `artifacts/patro/context/PatroContext.tsx` — Conversation state, AsyncStorage persistence
+- `artifacts/patro/utils/contactsHelper.ts` — Contact lookup & calling
+- `lib/api-spec/openapi.yaml` — API contract source of truth
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Voice session uses expo-audio's `useAudioRecorder` (single reusable native object) for VAD-based continuous listening — avoids "only one Recording object" errors on Android.
+- Text-to-speech uses `expo-speech` (device TTS) for low latency; TTS route exists on server but app uses device speech.
+- Contact commands are detected client-side and short-circuited before hitting the AI endpoint.
+- Conversations are persisted entirely in AsyncStorage (no DB for chat history).
+- Language auto-detection: system prompt instructs the model to match the user's language (English/Telugu/mixed).
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Voice assistant: tap mic → continuous VAD listening → transcribe → AI response → speak
+- Text chat: toggle text input for typed messages
+- Conversation history: stored locally, viewable in History screen
+- Contacts: can look up and call/message contacts by name
+- Settings: language preference (auto/English/Telugu), wake word toggle
+- Multi-language: English and Telugu (తెలుగు) supported natively
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- App name: Patroparadax / Patro
+- Supports Telugu language responses
+- Dark theme (#0a0a0a background)
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `expo-speech` must be pinned to `~14.0.8` for Expo 54 compatibility
+- Voice session uses expo-audio (NOT expo-av) for recording to avoid Android singleton issues
+- API server uses `OPENAI_API_KEY` directly (not Replit AI integrations env vars)
+- The `gpt-5.4` model name is Replit-specific; standard OpenAI API uses `gpt-4o`
 
 ## Pointers
 
