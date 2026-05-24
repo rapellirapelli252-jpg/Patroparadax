@@ -19,7 +19,6 @@ import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
-  setIsAudioActiveAsync,
   useAudioRecorder,
 } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -67,7 +66,6 @@ function getGreeting(): string {
 /** Re-apply recording audio mode before every mic cycle. */
 async function applyRecordingMode() {
   try {
-    await setIsAudioActiveAsync(true);
     await setAudioModeAsync({
       allowsRecording: true,
       playsInSilentMode: true,
