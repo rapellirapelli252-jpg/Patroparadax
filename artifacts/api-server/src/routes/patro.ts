@@ -3,9 +3,11 @@ import OpenAI, { toFile } from "openai";
 
 const router = Router();
 
-const openai = new OpenAI({
-  apiKey: process.env["OPENAI_API_KEY"],
-});
+function getOpenAI() {
+  const apiKey = process.env["OPENAI_API_KEY"];
+  if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
+  return new OpenAI({ apiKey });
+}
 
 function getSystemPrompt(language: string): string {
   const base = `You are Patro, a smart AI assistant like Siri or Jarvis. You are helpful, concise, and friendly.
@@ -27,6 +29,7 @@ router.post("/patro/transcribe", async (req, res) => {
       res.status(400).json({ error: "audioBase64 required" });
       return;
     }
+    const openai = getOpenAI();
     const audioBuffer = Buffer.from(audioBase64, "base64");
     const audioFile = await toFile(audioBuffer, "audio.m4a", { type: "audio/m4a" });
     const transcription = await openai.audio.transcriptions.create({
