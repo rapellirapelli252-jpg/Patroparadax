@@ -56,6 +56,7 @@ router.post("/patro/text-chat", async (req, res) => {
       res.status(400).json({ error: "message required" });
       return;
     }
+    const openai = getOpenAI();
     const chatMessages: OpenAI.ChatCompletionMessageParam[] = [
       { role: "system", content: getSystemPrompt(language) },
       ...messages.map((m) => ({ role: m.role, content: m.content })),
@@ -84,6 +85,7 @@ router.post("/patro/summarize", async (req, res) => {
       res.status(400).json({ error: "messages required" });
       return;
     }
+    const openai = getOpenAI();
     const transcript = messages
       .map((m) => `${m.role === "user" ? "User" : "Patro"}: ${m.content}`)
       .join("\n");
@@ -115,6 +117,7 @@ router.post("/patro/tts", async (req, res) => {
       res.status(400).json({ error: "text required" });
       return;
     }
+    const openai = getOpenAI();
     const response = await openai.audio.speech.create({
       model: "tts-1",
       voice: "nova",
